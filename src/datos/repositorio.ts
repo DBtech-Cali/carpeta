@@ -27,6 +27,8 @@ export interface Repositorio {
   /** Retira o devuelve la carpeta física: guarda el movimiento y actualiza el préstamo del niño. */
   moverCarpeta(ninoId: string, tipo: Movimiento['tipo'], por: string): Promise<void>;
   agregarRevision(texto: string, por: string): Promise<void>;
+  /** Retiros y devoluciones entre dos instantes ISO (desde inclusivo, hasta exclusivo), en orden. Solo lee. */
+  movimientosEntre(desde: string, hasta: string): Promise<Movimiento[]>;
   /** Cierra el acceso general de este equipo (solo con Firebase). */
   cerrarAcceso?(): Promise<void>;
 }

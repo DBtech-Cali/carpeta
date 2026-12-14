@@ -125,6 +125,10 @@ export class RepositorioDemo implements Repositorio {
     }));
   }
 
+  async movimientosEntre(desde: string, hasta: string) {
+    return this.datos.movimientos.filter((m) => m.en >= desde && m.en < hasta).sort((a, b) => a.en.localeCompare(b.en));
+  }
+
   async agregarRevision(texto: string, por: string) {
     this.emitir((d) => ({ ...d, revisiones: [{ id: `r${Date.now()}`, texto, por, en: ahoraISO() }, ...d.revisiones] }));
   }

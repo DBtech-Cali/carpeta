@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { agenda, catalogoItems, DIAS_ALERTA_PRESTAMO, diasFuera, type EstadoReporte, pendientes, reportePorItem } from '../dominio/agenda';
 import { TABS } from '../dominio/carpeta';
 import { corta, larga } from '../dominio/fechas';
-import { type Cargo, CARGOS, type Nino, nombreCompleto, ordenarNinos, type Responsable, RESPONSABLES, type Usuario } from '../dominio/modelo';
+import { type Cargo, CARGOS, type Movimiento, type Nino, nombreCompleto, ordenarNinos, type Responsable, RESPONSABLES, type Usuario } from '../dominio/modelo';
 import { Dialogo, Encabezado, Icono, ICONOS, useApp } from './comunes';
 
 type Seccion = 'reportes' | 'ninos' | 'usuarios' | 'prestamos' | 'revisiones';
@@ -384,11 +384,10 @@ function Usuarios() {
 function Prestamos() {
   const { datos, hoy, usuario } = useApp();
   const fuera = ordenarNinos(datos.ninos.filter((n) => n.activo && n.prestamo));
-  const nino = (id: string) => datos.ninos.find((n) => n.id === id);
   return (
     <>
-      <h1 className="titulo">Préstamos de carpetas</h1>
-      <section className="tarjeta tarjeta--pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h1 className="titulo no-imprimir">Préstamos de carpetas</h1>
+      <section className="tarjeta tarjeta--pad no-imprimir" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 className="subtitulo">Carpetas fuera ({fuera.length})</h2>
         {fuera.length === 0 && <p className="txt-tenue" style={{ margin: 0 }}>Todas las carpetas están en su caja.</p>}
         {fuera.map((n) => {
@@ -401,26 +400,76 @@ function Prestamos() {
           );
         })}
       </section>
-      <section className="tarjeta desborde" aria-label="Movimientos recientes">
+      <MovimientosDelMes />
+    </>
+  );
+}
+
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Retiros y devoluciones de un mes, para imprimir o guardar en PDF. Solo consulta. */
+function MovimientosDelMes() {
+  const { repo, datos, hoy, usuario } = useApp();
+  const [mes, setMes] = useState(hoy.slice(0, 7)); // AAAA-MM
+  const [movs, setMovs] = useState<Movimiento[] | null>(null);
+  const [y, m] = mes.split('-').map(Number);
+
+  useEffect(() => {
+    if (!y || !m) return;
+    let vigente = true;
+    setMovs(null);
+    // Límites del mes en hora local, comparados con las marcas de tiempo guardadas.
+    repo.movimientosEntre(new Date(y, m - 1, 1).toISOString(), new Date(y, m, 1).toISOString())
+      .then((xs) => vigente && setMovs(xs))
+      .catch(() => vigente && setMovs([]));
+    return () => { vigente = false; };
+  }, [repo, y, m, datos.movimientos]);
+
+  const nino = (id: string) => datos.ninos.find((n) => n.id === id);
+  const lista = movs ?? [];
+  const retiros = lista.filter((x) => x.tipo === 'retiro').length;
+  const titulo = y && m ? `${MESES_LARGOS[m - 1]} de ${y}` : '';
+
+  return (
+    <section className="tarjeta" aria-label="Movimientos del mes">
+      <div className="fila-wrap" style={{ padding: '18px 22px', borderBottom: '1px solid var(--borde)', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <div>
+          <span className="etiqueta-mono">Semillas Salesianas · préstamo de carpetas</span>
+          <h2 className="subtitulo" style={{ marginTop: 2 }}>Movimientos de {titulo}</h2>
+          <p className="txt-tenue" style={{ margin: '6px 0 0', fontSize: 14 }}>
+            {movs === null ? 'Cargando…' : `${retiros} ${retiros === 1 ? 'retiro' : 'retiros'} · ${lista.length - retiros} ${lista.length - retiros === 1 ? 'devolución' : 'devoluciones'} · generado el ${larga(hoy)}`}
+          </p>
+        </div>
+        <div className="fila-wrap no-imprimir" style={{ alignItems: 'flex-end' }}>
+          <label className="campo">Mes
+            <input type="month" value={mes} max={hoy.slice(0, 7)} onChange={(e) => e.target.value && setMes(e.target.value)} />
+          </label>
+          <button type="button" className="btn btn--primario" disabled={movs === null} onClick={() => window.print()}>
+            <Icono d={ICONOS.descargar} color="#fff" /> Imprimir o guardar PDF
+          </button>
+        </div>
+      </div>
+      <div className="desborde">
         <table className="tabla">
-          <thead><tr><th>Fecha y hora</th><th>Movimiento</th><th>Niño</th><th>Quién</th></tr></thead>
+          <thead><tr><th>Fecha y hora</th><th>Movimiento</th><th>Niño</th><th>Caja</th><th>Quién</th></tr></thead>
           <tbody>
-            {datos.movimientos.slice(0, 50).map((m) => {
-              const n = nino(m.ninoId);
+            {lista.map((x) => {
+              const n = nino(x.ninoId);
               return (
-                <tr key={m.id ?? m.en}>
-                  <td>{new Date(m.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                  <td>{m.tipo === 'retiro' ? 'Retiro' : 'Devolución'}</td>
+                <tr key={x.id ?? x.en}>
+                  <td>{new Date(x.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td>{x.tipo === 'retiro' ? 'Retiro' : 'Devolución'}</td>
                   <td>{n ? nombreCompleto(n) : '—'}</td>
-                  <td>{usuario(m.por)?.nombre ?? '—'}</td>
+                  <td>{n?.caja ?? '—'}</td>
+                  <td>{usuario(x.por)?.nombre ?? '—'}</td>
                 </tr>
               );
             })}
-            {datos.movimientos.length === 0 && <tr><td colSpan={4} className="txt-tenue">Sin movimientos todavía.</td></tr>}
+            {movs !== null && lista.length === 0 && <tr><td colSpan={5} className="txt-tenue">Sin retiros ni devoluciones en {titulo}.</td></tr>}
           </tbody>
         </table>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 

@@ -3,7 +3,7 @@ import { type FirebaseApp, initializeApp } from 'firebase/app';
 import { type Auth, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import {
   addDoc, collection, deleteField, doc, type Firestore, getFirestore, limit, onSnapshot, orderBy, query,
-  setDoc, updateDoc, FieldPath, writeBatch,
+  setDoc, updateDoc, FieldPath, writeBatch, getDocs, where,
 } from 'firebase/firestore';
 import type { Marca, Movimiento, Nino, Revision, Usuario } from '../dominio/modelo';
 import { ahoraISO, type Datos, type Repositorio } from './repositorio';
@@ -108,6 +108,11 @@ export class RepositorioFirebase implements Repositorio {
     lote.set(doc(collection(this.db, 'movimientos')), { ninoId, tipo, por, en });
     lote.update(doc(this.db, 'ninos', ninoId), { prestamo: tipo === 'retiro' ? { por, desde: en } : null });
     await lote.commit();
+  }
+
+  async movimientosEntre(desde: string, hasta: string) {
+    const s = await getDocs(query(collection(this.db, 'movimientos'), where('en', '>=', desde), where('en', '<', hasta), orderBy('en')));
+    return s.docs.map((d) => ({ ...d.data(), id: d.id }) as Movimiento);
   }
 
   async agregarRevision(texto: string, por: string) {

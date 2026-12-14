@@ -88,6 +88,8 @@ saber si todas las carpetas están en su lugar.
 - Se hace desde la **lista de carpetas** (botón Retirar / Devolver en cada niño, sin
   abrir la carpeta) o desde dentro de la carpeta.
 - Sin motivo.
+- **Reporte mensual:** en Administración → Préstamos de carpetas se elige el mes y se
+  imprime o guarda en PDF la lista de retiros y devoluciones de ese mes.
 - **Alerta** si una carpeta lleva **más de 7 días fuera** (y el niño no ha egresado).
 - Con la carpeta fuera **se pueden seguir marcando ítems** (a menudo se retira
   justamente para ponerla al día).
